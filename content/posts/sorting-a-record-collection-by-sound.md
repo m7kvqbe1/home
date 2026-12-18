@@ -82,6 +82,6 @@ My library now sits at 72 crates. I've never typed that number anywhere.
 
 The thing I trusted most wasn't a feature. When I checked in from my phone and asked if it really worked, the reply split into what it had checked (every track analysed, the rekordbox file valid, every path pointing at a real file, tests passing) and what it hadn't: how the review page looked, because the browser wouldn't launch, and the rekordbox import, which it couldn't drive. That told me exactly what to test once I was back at my desk.
 
-Getting all of this onto a USB stick a CDJ will actually read is the next post.
+Getting all of this onto a USB stick a CDJ will actually read is [the next post](/posts/writing-a-rekordbox-usb-stick/).
 
 The models are [Essentia's](https://essentia.upf.edu/models.html), released under CC BY-NC-SA 4.0, and Crate's code is [on GitHub](https://github.com/m7kvqbe1/crate). The model decides what sounds alike; knowing what's useful to have in a crate is still my job.
