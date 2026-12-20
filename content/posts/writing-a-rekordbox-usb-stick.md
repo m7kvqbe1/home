@@ -1,118 +1,183 @@
 +++
 title = 'Writing a Pioneer USB Stick Without rekordbox'
-date = 2026-12-19T10:00:00+00:00
-draft = true
+date = 2027-01-07T09:00:00+00:00
+draft = false
 +++
 
-In the [last post](/posts/sorting-a-record-collection-by-sound/) [Crate](https://m7kvqbe1.github.io/crate/) sorted my library into crates. That's only useful if the crates end up somewhere I can play them, and for me that means a USB stick in my XDJ-700.
+Copy a folder of MP3s onto a USB stick and a Pioneer player will play them, but that's about all it'll do. The playlists, the BPM on load, the scrolling waveform and sync all come from extra files that rekordbox writes when it exports to a stick.
 
-This started before Crate existed. I'd asked [Claude Code](https://www.anthropic.com/claude-code) to get a folder of tracks onto a drive for the decks. The first thing it found was that the XDJ-700 can't read exFAT, so the drive needed a FAT32 partition, placed first because older players only look at the first one. The second thing was less fixable: a plain folder of MP3s isn't really what a Pioneer player wants. It wants a rekordbox export, with a database for browsing and per-track files for the beat grid and waveform. Normally only rekordbox writes those.
+[Crate](https://m7kvqbe1.github.io/crate/), the app from the [last post](/posts/sorting-a-record-collection-by-sound/), writes those sticks without rekordbox. This post covers what's in the export, how the files are laid out, and how Crate uses [baken](https://github.com/M-Igashi/baken) to produce them.
 
-When we turned Crate into a Mac app, one of the questions was whether to stop at exporting a rekordbox XML file or to write the stick directly. I said write it. This post is how that went: the writer we built, the afternoon we spent blaming it for something it hadn't done, and why a different tool writes the stick now.
-
-![Crate's website animating a USB stick being written: checking the stick, copying the tracks, writing export.pdb with the playlists, beat grids and waveforms, then checking what was written](/images/crate-usb-write.gif)
+![Crate's USB tab, ready to write 5,726 tracks in 131 playlists to a FAT32 stick, with counts of what it will copy, convert, leave as it is and remove](/images/crate-usb-tab.png)
 
 ## Overview
 
-- **A database made of pages**: Crate's first writer built `export.pdb` and the analysis files with Python's `struct`.
-- **A second reader**: every export was parsed back by separate code, and pinned byte for byte to one rekordbox wrote.
-- **It wouldn't play**: an afternoon of tests chased a playback bug that was the tempo fader.
-- **Handing the stick to baken**: [baken](https://github.com/M-Igashi/baken) writes the stick now, and Crate feeds it.
-- **A font with no en dash**: the XDJ-700 can't draw some punctuation, so Crate writes plain characters.
+- **The stick**: FAT32 on an MBR partition table, or older players won't see it.
+- **`export.pdb`**: a small paged database holding the tracks, playlists and menus.
+- **Analysis files**: the beat grid, waveforms and cues, in a few files per track.
+- **baken**: turns a rekordbox XML file into all of the above.
+- **What the XML needs**: beat grids in the player's timeline, and text the deck's font can draw.
 
-Claude researched the format first, then built the writer with parallel agents in one evening, and an independent review found eight problems. The worst was a good one to catch early: if the drive holding my music wasn't plugged in, a write would have treated every track as deleted and taken it off the stick. Now any write that would remove more than a tenth of the tracks has to be confirmed.
+None of this is officially documented. Most of what's publicly known comes from Deep Symmetry's [analysis of the export format](https://djl-analysis.deepsymmetry.org/rekordbox-export-analysis/exports.html), which is the place to go for the full detail. The bytes below are from a two-track stick I exported with baken.
 
-## What's on the stick
+## The stick itself
+
+My XDJ-700 reads FAT32 but not exFAT, which is what most big drives come formatted as. The partition table has to be MBR rather than GPT, and older players only look at the first partition, so the music has to be on that one.
+
+The export then looks like this:
 
 ```text
-PIONEER/rekordbox/export.pdb        the library: tracks, playlists, keys
-PIONEER/USBANLZ/P021/0000ED0B/      one folder per track
-    ANLZ0000.DAT                    beat grid, overview waveforms
-    ANLZ0000.EXT                    detailed waveform
+PIONEER/rekordbox/export.pdb        tracks, playlists, keys, menus
+PIONEER/USBANLZ/P007/0002C945/      one folder per track
+    ANLZ0000.DAT                    beat grid, overview waveform, cues
+    ANLZ0000.EXT                    scrolling and colour waveforms
+    ANLZ0000.2EX                    3-band waveforms
 Contents/<Artist>/<Album>/...       the audio
 ```
 
-Even the folder names are part of the format. Each track's analysis folder comes from a hash of its path, so the player knows where to look:
+This is what Pioneer calls the Device Library, and it's what the CDJ-3000 and everything older reads. The newest players, like the CDJ-3000X and XDJ-AZ, want a different database called OneLibrary instead.
+
+## export.pdb
+
+`export.pdb` is a database split into 4 KB pages, with every number little-endian. The first page is a header: the page size, the number of tables (20), and for each table where its pages start and end. A table's pages form a linked list, each one holding the number of the next.
+
+```mermaid
+flowchart LR
+    H["Header<br/>20 table pointers"] --> I["Index page"]
+    I --> A["Data page"]
+    A --> B["Data page"]
+```
+
+There are tables for tracks, artists, albums, genres, keys, colours, the playlist tree and the playlist entries. A few more describe the player's own menus, so even the list of things you can browse and sort by is stored on the stick.
+
+Inside a data page, rows fill up from the front, after a 40-byte header. The index to them grows backwards from the end of the page, in groups of 16: an offset for each row, plus a bitmask saying which rows are still there. Deleting a row only needs its bit clearing.
+
+A track row is a block of fixed fields followed by the offsets of 21 strings. Artist, album, genre and key are IDs pointing at other tables. The tempo is in hundredths of a BPM, so 120 BPM is stored as 12000:
+
+```text
+e0 2e 00 00
+```
+
+### Strings
+
+Strings are easy to get wrong, because they're stored differently depending on what's in them. Short ASCII strings get a one-byte header with the length packed into it. Anything with a non-ASCII character becomes UTF-16 with a four-byte header:
+
+```text
+Night Bus   15 4e 69 67 68 74 20 42 75 73
+Café        90 0c 00 00 43 00 61 00 66 00 e9 00
+```
+
+`0x15` is the length including the header (10), shifted left one bit with the lowest bit set. That low bit is how a reader tells the two apart. `0x90` means UTF-16, followed by the total length. There's a third kind, `0x40`, for ASCII that's too long for the one-byte header.
+
+## The analysis files
+
+Each track has its own folder under `USBANLZ`, named using a hash of the audio file's path on the stick:
 
 ```python
+def mix(total: int, unit: int) -> int:
+    return ((total * 0x5BC9 + unit) * 0x93B5 + unit) & 0xFFFFFFFF
+
+
 def anlz_slot(file_path: str) -> int:
     encoded = file_path.encode("utf-16-le")
     units = struct.unpack(f"<{len(encoded) // 2}H", encoded)
-    return reduce(lambda total, unit: ((total * 0x5BC9 + unit) * 0x93B5 + unit) & 0xFFFFFFFF, units, 0) % HASH_SLOTS
+    total = reduce(mix, units, 0)
+    return total % 200003
 ```
 
-## A database made of pages
+That gives the `0002C945`, and the `P007` is seven of its bits picked out and packed together. The track's row in `export.pdb` stores the full path to its `.DAT` file too, so the two have to agree.
 
-`export.pdb` is a small database split into 4 KB pages, with tables for tracks, artists, albums, keys, colours, the playlist tree and a few the player uses to draw its menus. Each page packs rows in from the front and keeps a list of where they start at the back.
+Unlike the database, these files are big-endian. Each one starts with `PMAI` and is then a series of sections, each with a four-letter tag and its length, so a reader can skip any it doesn't recognise:
 
-Text is the fiddly part. There are three ways to store a string, depending on its length and whether it's plain ASCII, and getting it wrong is a quiet way to get garbled names on the deck:
+| Tag | What it holds |
+| --- | --- |
+| `PPTH` | the path of the audio file |
+| `PVBR` | a seek index, for variable bitrate files |
+| `PQTZ` | the beat grid |
+| `PWAV`, `PWV2` | small overview waveforms |
+| `PWV3` | the blue scrolling waveform |
+| `PWV4`, `PWV5` | the colour overview and scrolling waveforms |
+| `PWV6`, `PWV7` | the 3-band overview and scrolling waveforms |
+| `PCOB`, `PCO2` | cue points and loops |
 
-```python
-def string(text: str) -> bytes:
-    if not text.isascii():
-        return long_string(LONG_UTF16, text.encode("utf-16-le"))
-    return short_string(text) if len(text) <= SHORT_LIMIT else long_string(LONG_ASCII, text.encode("ascii"))
+The split across three files follows the hardware. My XDJ-700 only draws the blue waveform, the NXS2 players added colour, and the CDJ-3000 added 3-band.
+
+The scrolling waveforms have 150 columns for every second of audio. In the blue one, each column is a single byte: five bits for the height and three for how white it is.
+
+### The beat grid
+
+The grid has eight bytes for every beat in the track: its position in the bar, the tempo in hundredths of a BPM, and the time in milliseconds. Here are the first four beats at 120 BPM:
+
+```text
+00 01 2e e0 00 00 00 00    beat 1, 120.00 BPM, 0 ms
+00 02 2e e0 00 00 01 f4    beat 2, 120.00 BPM, 500 ms
+00 03 2e e0 00 00 03 e8    beat 3, 120.00 BPM, 1000 ms
+00 04 2e e0 00 00 05 dc    beat 4, 120.00 BPM, 1500 ms
 ```
 
-A lot of the file is constants that are hard to explain, like the browse menus and sort orders. Rather than guess, the tests held fingerprints of eleven pages from an empty export rekordbox wrote itself, and Crate's had to match them byte for byte.
+The grid matters more than I expected. The tempo is already in the track's database row, but without a grid the deck doesn't show a BPM until it has worked one out for itself while playing, and sync and quantise can't use the track at all.
 
-The analysis files are made of tagged sections. The beat grid is eight bytes per beat: where it falls in the bar, the tempo in hundredths of a BPM, and the time in milliseconds. The beats came from [beat_this](https://github.com/CPJKU/beat_this), the same model Crate uses to plan its mixes, shifted by the few milliseconds an MP3 decoder adds before the first real sample.
+## Writing it with baken
 
-## A second reader
+Crate had its own writer for all this at first, but [baken](https://github.com/M-Igashi/baken) does the job better. It's an open source command line tool, it's checked byte for byte against real rekordbox exports, and people have played its sticks on several Pioneer decks. Its input is the XML file rekordbox uses for importing and exporting collections, which Crate could already write.
 
-Testing a binary format with the code that wrote it proves very little. So the export was built in a staging folder, then parsed by a separate reader that checked every track: the file exists with the exact name, the size matches, and the analysis sections are there with sane values. The tests also corrupted good exports on purpose to make sure that reader noticed.
+A track in that XML looks like this:
 
-All of it was proven against a FAT32 disk image made with `hdiutil` before it went near one of my sticks. Then I wrote my real library to the stick, all 5,726 tracks, and took it to the deck.
-
-## It wouldn't play
-
-Every track showed its waveform. Most showed no BPM, and none of them would play or cue. Press play and the playhead sat still in silence.
-
-The missing BPM was a real bug: Crate had only written beat grids for the 44 tracks it had analysed for mixing, and the couple of tracks that showed a BPM were among them. But those wouldn't play either, so the grid wasn't the problem, and we spent the afternoon on playback:
-
-1. **The partition type.** The stick's FAT32 partition was marked 0x0B, the type macOS writes, rather than the 0x0C that's known to work on an XDJ-700. Changing it is one byte in the partition table. Still silence.
-2. **A control.** I exported two tracks with rekordbox itself onto the same stick. One of them played, which looked like proof that Crate's export was at fault.
-3. **The database.** Claude built test databases with labelled copies of the one track that had played. In a test database of about 900 tracks all nine copies played. Inside a rebuild of my real library, none did.
-4. **The analysis files.** Each copy got its own mix of rekordbox's and Crate's analysis files, to see which file broke playback. The results contradicted each other, and then the control failed: a copy set up exactly like one that had played minutes earlier didn't.
-5. **rekordbox's own export.** That failed too, even after a power cycle.
-
-At that point I'd had enough of my own exporter and pointed Claude at baken, which can write a stick from a rekordbox XML file. A freshly erased partition, written by baken, didn't play either. Three different writers, the same silence. It was the deck.
-
-It was the tempo fader. With the tempo range on WIDE it goes all the way to -100%, which is a speed of zero, and pulled down that far the track loads and never moves. Most likely every "it played" earlier that afternoon was just the fader being somewhere else, so none of the results could be trusted. A known-good control run first, and a question about the deck's settings, would have saved the afternoon.
-
-## Handing the stick to baken
-
-Crate's writer may well have worked all along. I kept baken anyway. Crate's own writer was about 3,000 lines that had to keep matching rekordbox, while baken is maintained, checked byte for byte against rekordbox exports and already played on several Pioneer decks. Crate already had to write a rekordbox XML file, and that's exactly what baken reads.
-
-So the XML had to carry what the stick needs, and until then it hadn't carried a tempo at all, so a stick written from it would have shown no BPM either. Now every track gets its BPM and key, and every steady track gets a beat grid: one `TEMPO` marker per 16-beat block of kicks, so the grid follows a track that drifts.
-
-```python
-def marker(start: float, bpm: float, beat: int) -> ET.Element:
-    return ET.Element("TEMPO", Inizio=f"{start:.3f}", Bpm=f"{bpm:.2f}", Metro=f"{BEATS_PER_BAR}/4", Battito=str(beat % BEATS_PER_BAR + 1))
+```xml
+<TRACK TrackID="1" Name="Night Bus" Artist="Example Artist"
+       Album="Example EP" AverageBpm="120.00" Tonality="8A"
+       TotalTime="30"
+       Location="file://localhost/Users/me/Music/Night%20Bus.aiff">
+  <TEMPO Inizio="0.000" Bpm="120.00" Metro="4/4" Battito="1"/>
+</TRACK>
 ```
 
-Most tracks had never been through the mix analysis, so a new `crate grids` command runs it over the whole library: resumable, in parallel, and about six hours for mine. Of the 5,726 tracks on my stick, 4,145 now have a grid. The rest aren't steady enough for a grid, but they still get their BPM.
+Playlists are nested `NODE` elements that refer to tracks by `TrackID`. Writing the stick is then one command:
 
-Crate still does the parts that are about my library rather than the format:
+```bash
+baken expressport library.xml --device /Volumes/MYSTICK \
+  --no-settings --generate-analysis
+```
 
-- **Conversion**: FLAC and ALAC files become AIFF on the way, in batches sized to the Mac's free space. Each is named after a hash of its source path, so a re-converted track replaces its old copy and keeps its history on the deck.
-- **Reuse**: baken analyses every track on every write, about two a second, so a full rewrite took 45 minutes. Crate now copies the stick's existing analysis back in for tracks that haven't changed, and the same write takes seconds.
-- **Safety**: the confirmation before removing more than a tenth of the tracks carried over, and Crate backs up the stick's library to the Mac before replacing anything, keeping the last ten.
-- **Packaging**: the Mac app bundles baken and the LAME MP3 encoder it uses, pinned by checksum, so writing a stick needs nothing else installed.
+baken normally copies the waveforms from rekordbox's own analysis. `--generate-analysis` works them out from the audio instead, for tracks rekordbox has never seen, and `--no-settings` leaves the player's own settings alone. There's also `--dry-run` to see what it would do, `--prune` to remove tracks that are no longer in the XML, and `--onelibrary` for the newest players.
 
-Then I deleted Crate's own writer: almost 4,900 lines including its tests, in one PR.
+It only converts to MP3, so Crate turns FLAC and ALAC into AIFF first, as many players can't play either.
 
-## A font with no en dash
+### Reusing the analysis
 
-The next morning, with the grids on, the first thing I noticed was a character that looked like Chinese between the numbers in every tempo playlist: `120–123 BPM` with something that wasn't a dash in the middle.
+Working out waveforms means decoding every track, at about two a second. For my 5,726 tracks that's around 45 minutes, every time.
 
-The database was right. The name was stored as UTF-16, `13 20` for the en dash, the same bytes rekordbox writes. The XDJ-700's font just doesn't have an en dash, and most likely not curly quotes or an ellipsis either. So Crate now writes plain characters for anything the deck shows:
+baken will copy an existing analysis if it's given one with `--anlz-dir`, and the stick already has one for every track from the last write. So Crate copies those files off the stick, changes the `PPTH` section to the path of the original file, and hands them back. Only new or changed tracks get analysed, and a rewrite takes seconds.
+
+## Getting the grid right
+
+baken can generate waveforms but not beat grids. Those have to come from the XML, and a track with no `TEMPO` element gets an empty grid.
+
+One `TEMPO` element is enough for a perfectly steady track: a start time in seconds (`Inizio`), a BPM and a beat of the bar (`Battito`). baken fills in every beat from there. Real tracks drift a little, so Crate writes a new one every 16 beats to pull the grid back into line.
+
+The times also have to be in the player's timeline. MP3 encoders add a short silence to the start of a file, which many decoders trim off and Pioneer players don't. baken's docs put it at 51 ms for the MP3s it makes. Find the beats with a decoder that trims and the whole grid lands early by that much, which is plenty to hear in a mix. Crate reads the MP3's header to work out the gap and adds it to every marker.
+
+## What the font can't draw
+
+The database will hold any character, but the deck still has to draw it. My tempo playlists had names like `120–123 BPM`, with an en dash, and the XDJ-700 showed something like a Chinese character in the middle.
+
+The bytes on the stick were right: `13 20`, an en dash in UTF-16. The player's font just doesn't have one. So Crate swaps typographic punctuation for the plain version in track titles and playlist names:
 
 ```python
 def deck_text(text: str) -> str:
     return unicodedata.normalize("NFC", text).translate(DECK_TEXT)
 ```
 
-`DECK_TEXT` maps dashes to `-`, curly quotes to straight ones, `…` to three dots and odd spaces to plain ones, and drops zero-width characters. It covers playlist names and track titles. Artists and albums stay as tagged, because baken builds the stick's folders from them, and changing them would move files that only exist on the stick.
+`DECK_TEXT` maps dashes to `-`, curly quotes to straight ones and `…` to three dots.
 
-The code is [on GitHub](https://github.com/m7kvqbe1/crate). When you can't fully explain a format, pin it to a file the real tool wrote and read every write back with code that didn't write it. When something stops working, check the hardware against a known-good control before you blame the code. And if someone else maintains a good version of the thing you built, it's worth letting yours go.
+## Checking a stick
+
+Some things worth knowing if you're writing one yourself:
+
+- **Read it back with different code.** A bug in how you think the format works will be in both halves if the reader shares code with the writer.
+- **Use a disk image first.** `hdiutil` on a Mac can make a FAT32 one, which catches filename and partition problems without risking a real stick.
+- **Don't check it in rekordbox.** It can rewrite the library on any stick it opens, so you're no longer looking at what you wrote. Use a player.
+
+## Wrapping up
+
+The format looks odd in places, but there isn't much to it: a small database, some tagged files and a folder of audio. If you just want a stick that works, use [baken](https://github.com/M-Igashi/baken). If you want to see how Crate feeds it, the code is [on GitHub](https://github.com/m7kvqbe1/crate).
