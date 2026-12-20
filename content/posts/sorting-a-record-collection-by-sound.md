@@ -1,6 +1,6 @@
 +++
 title = 'Sorting a Record Collection by How It Sounds'
-date = 2026-12-18T09:00:00+00:00
+date = 2027-01-05T09:00:00+00:00
 draft = false
 +++
 
@@ -78,9 +78,7 @@ The first full run put 4,547 tracks into 143 playlists, with a median of 15 trac
 
 My library now sits at 72 crates. I've never typed that number anywhere.
 
-## What it said it hadn't checked
-
-The thing I trusted most wasn't a feature. When I checked in from my phone and asked if it really worked, the reply split into what it had checked (every track analysed, the rekordbox file valid, every path pointing at a real file, tests passing) and what it hadn't: how the review page looked, because the browser wouldn't launch, and the rekordbox import, which it couldn't drive. That told me exactly what to test once I was back at my desk.
+## Wrapping up
 
 Getting all of this onto a USB stick a CDJ will actually read is [the next post](/posts/writing-a-rekordbox-usb-stick/).
 
