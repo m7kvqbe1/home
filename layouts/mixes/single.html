@@ -66,18 +66,21 @@
   <div class="post-content">{{ . }}</div>
   {{- end }}
   <h2 class="tracklist-title">Tracklist</h2>
-  <p class="tracklist-caption">Under each track is how Crate brought it in.</p>
+  <p class="tracklist-caption">Each track shows how Crate brought it in.</p>
   <ol class="tracklist">
     {{- range $mix.tracks }}
     <li data-start="{{ .start }}">
       <button class="track-time" type="button" title="Play from here">{{ partial "mixes/clock.html" .start }}</button>
-      <div class="track-name">
-        <span class="track-artist">{{ .artist }}</span> – {{ .title }}
+      <div class="track-name" title="{{ .artist }} – {{ .title }}">
+        <span class="track-artist">{{ .artist }}</span>
+        <span class="track-title">{{ .title }}</span>
+      </div>
+      <div class="track-detail">
+        <span class="track-tempo">{{ .key }} · {{ printf "%.1f" .bpm }}</span>
         {{- with .transition }}
         <span class="track-transition">{{ .label }}{{ with .bars }} · {{ . }} bars{{ end }}</span>
         {{- end }}
       </div>
-      <span class="track-detail">{{ .key }} · {{ printf "%.1f" .bpm }}</span>
     </li>
     {{- end }}
   </ol>
