@@ -1,30 +1,20 @@
-@property --hue {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 200;
-}
-
 :root {
   view-transition-name: none;
 }
 
-::view-transition-group(deck-now) {
-  animation-duration: 0.45s;
-}
-
 ::view-transition-old(deck-now) {
-  animation: deck-out 0.3s ease both;
+  animation: deck-out 0.25s ease both;
 }
 
 ::view-transition-new(deck-now) {
-  animation: deck-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: deck-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 @keyframes deck-out {
   to {
     opacity: 0;
     transform: translateY(-6px);
-    filter: blur(4px);
+    filter: blur(3px);
   }
 }
 
@@ -32,66 +22,19 @@
   from {
     opacity: 0;
     transform: translateY(8px);
-    filter: blur(4px);
+    filter: blur(3px);
   }
-}
-
-.mix {
-  transition: --hue 1.4s ease;
 }
 
 .deck {
-  --glow: hsl(var(--hue) 90% 62%);
-  --tint: hsl(var(--hue) 85% 78%);
   position: relative;
-  isolation: isolate;
-  overflow: hidden;
   container-type: inline-size;
   margin: 0 calc((100% - min(100vw - 2rem, 54rem)) / 2) 2rem;
   padding: 1.25rem 1.25rem 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 18px;
-  background: color-mix(in oklab, #09090d 90%, hsl(var(--hue) 70% 30%));
-  color: #f5f5f5;
-  box-shadow:
-    0 30px 80px -30px hsl(var(--hue) 80% 30% / 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-
-.deck::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  opacity: 0.07;
-  mix-blend-mode: overlay;
-  pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-.deck-glow {
-  position: absolute;
-  inset: -45%;
-  z-index: -2;
-  background:
-    radial-gradient(
-      circle at 28% 32%,
-      hsl(var(--hue) 90% 55% / 0.32),
-      transparent 38%
-    ),
-    radial-gradient(
-      circle at 72% 64%,
-      hsl(calc(var(--hue) + 45) 90% 55% / 0.22),
-      transparent 42%
-    );
-  filter: blur(40px);
-  animation: deck-drift 22s ease-in-out infinite alternate;
-}
-
-@keyframes deck-drift {
-  to {
-    transform: translate3d(6%, -4%, 0) rotate(18deg) scale(1.08);
-  }
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--code-bg);
+  color: var(--fg);
 }
 
 .deck-top {
@@ -111,7 +54,7 @@
   border: 0;
   border-radius: 50%;
   background: none;
-  color: #0a0a0a;
+  color: var(--bg);
   cursor: pointer;
 }
 
@@ -120,16 +63,14 @@
   position: absolute;
   inset: 7px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 24px hsl(var(--hue) 90% 60% / 0.55);
+  background: var(--fg);
   transition:
     transform 0.2s ease,
-    box-shadow 0.2s ease;
+    background-color 0.2s ease;
 }
 
 .deck-play:hover:not(:disabled)::before {
   transform: scale(1.06);
-  box-shadow: 0 0 34px hsl(var(--hue) 90% 60% / 0.8);
 }
 
 .deck-play:disabled {
@@ -137,12 +78,11 @@
 }
 
 .deck-play:disabled::before {
-  background: rgba(255, 255, 255, 0.28);
-  box-shadow: none;
+  background: var(--faint);
 }
 
 .deck-play:focus-visible {
-  outline: 2px solid var(--glow);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 
@@ -158,15 +98,14 @@
 }
 
 .deck-ring-track {
-  stroke: rgba(255, 255, 255, 0.1);
+  stroke: var(--rule);
 }
 
 .deck-ring-progress {
-  stroke: var(--glow);
+  stroke: var(--accent);
   stroke-linecap: round;
   stroke-dasharray: 182.2;
   stroke-dashoffset: 182.2;
-  filter: drop-shadow(0 0 4px var(--glow));
 }
 
 .deck-icon {
@@ -186,7 +125,7 @@
 }
 
 .deck.is-buffering .deck-ring-track {
-  stroke: var(--glow);
+  stroke: var(--accent);
   stroke-dasharray: 6 12;
   animation: deck-spin 1.2s linear infinite;
   transform-origin: center;
@@ -205,7 +144,7 @@
 }
 
 .deck-phase {
-  color: var(--tint);
+  color: var(--accent-text);
   font-size: 0.68rem;
   font-weight: 500;
   letter-spacing: 0.14em;
@@ -225,7 +164,7 @@
 }
 
 .deck-title {
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--muted);
 }
 
 .deck-chips {
@@ -235,19 +174,14 @@
 
 .deck-chip {
   padding: 0.2rem 0.55rem;
+  border: 1px solid var(--rule);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.8);
+  background: var(--bg);
+  color: var(--muted);
   font-family: "Geist Mono", ui-monospace, monospace;
   font-size: 0.72rem;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-
-.deck-key {
-  background: hsl(var(--hue) 75% 50% / 0.25);
-  color: var(--tint);
-  box-shadow: inset 0 0 0 1px hsl(var(--hue) 80% 60% / 0.35);
 }
 
 .deck-detail-wrap {
@@ -267,7 +201,6 @@
   display: block;
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 0 7px hsl(var(--hue) 90% 60% / 0.45));
 }
 
 .deck-playhead {
@@ -277,10 +210,7 @@
   left: calc(50% - 1px);
   width: 2px;
   border-radius: 2px;
-  background: #fff;
-  box-shadow:
-    0 0 10px var(--glow),
-    0 0 24px var(--glow);
+  background: var(--fg);
 }
 
 .deck-overview {
@@ -288,13 +218,12 @@
   height: 52px;
   margin-top: 0.85rem;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
   cursor: pointer;
   touch-action: none;
 }
 
 .deck-overview:focus-visible {
-  outline: 2px solid var(--glow);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 
@@ -311,10 +240,10 @@
   max-width: 24rem;
   overflow: hidden;
   padding: 0.3rem 0.6rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--rule);
   border-radius: 6px;
-  background: rgba(14, 14, 18, 0.85);
-  backdrop-filter: blur(10px);
+  background: var(--bg);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
   font-size: 0.75rem;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -336,14 +265,14 @@
   justify-content: space-between;
   gap: 1rem;
   margin-top: 0.6rem;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--faint);
   font-family: "Geist Mono", ui-monospace, monospace;
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
 }
 
 .deck-status {
-  color: var(--tint);
+  color: var(--accent-text);
   text-align: center;
 }
 
@@ -356,7 +285,6 @@
   width: 100%;
   border: 0;
   border-radius: 8px;
-  transition: box-shadow 0.3s ease;
 }
 
 .deck.is-calling .deck-source iframe {
@@ -365,21 +293,14 @@
 
 @keyframes deck-call {
   50% {
-    box-shadow:
-      0 0 0 2px var(--glow),
-      0 0 24px var(--glow);
+    box-shadow: 0 0 0 2px var(--accent);
   }
 }
 
 .deck.is-loading .deck-detail-wrap,
 .deck.is-loading .deck-overview {
-  background: linear-gradient(
-      90deg,
-      transparent,
-      rgba(255, 255, 255, 0.06),
-      transparent
-    )
-    0 0 / 40% 100% no-repeat;
+  background: linear-gradient(90deg, transparent, var(--rule), transparent) 0
+    0 / 40% 100% no-repeat;
   animation: deck-shimmer 1.4s ease-in-out infinite;
 }
 
@@ -426,21 +347,39 @@
 }
 
 .tracklist li {
+  position: relative;
   display: flex;
   align-items: baseline;
   gap: 1rem;
   margin: 0 -0.5rem;
-  padding: 0.55rem 0.5rem;
+  padding: 0.55rem 0.5rem 0.55rem 0.75rem;
   border-bottom: 1px solid var(--rule);
-  border-radius: 6px;
+  transition: background-color 0.4s ease;
+}
+
+.tracklist li::before {
+  content: "";
+  position: absolute;
+  top: 0.3rem;
+  bottom: 0.3rem;
+  left: 0.2rem;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleY(0.4);
   transition:
-    background-color 0.4s ease,
-    box-shadow 0.4s ease;
+    opacity 0.3s ease,
+    transform 0.3s ease;
 }
 
 .tracklist li.playing {
-  background: hsl(var(--track-hue) 80% 55% / 0.14);
-  box-shadow: inset 3px 0 0 hsl(var(--track-hue) 80% 55%);
+  background: var(--highlight);
+}
+
+.tracklist li.playing::before {
+  opacity: 1;
+  transform: none;
 }
 
 .track-time {
@@ -480,20 +419,6 @@
   white-space: nowrap;
 }
 
-.track-key {
-  display: inline-block;
-  min-width: 2.6em;
-  padding: 0.05rem 0.4rem;
-  border-radius: 999px;
-  background: hsl(var(--track-hue) 75% 50% / 0.16);
-  color: hsl(var(--track-hue) 70% 40%);
-  text-align: center;
-}
-
-[data-theme="dark"] .track-key {
-  color: hsl(var(--track-hue) 85% 75%);
-}
-
 @media (max-width: 500px) {
   .track-detail {
     display: none;
@@ -501,11 +426,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mix {
-    transition: none;
-  }
-
-  .deck-glow {
-    animation: none;
+  .deck-now {
+    view-transition-name: none;
   }
 }
