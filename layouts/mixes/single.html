@@ -1,6 +1,10 @@
 {{ define "main" }}
-{{- $mix := index site.Data.mixes .File.ContentBaseName }}
-<article class="post mix">
+{{- $slug := .File.ContentBaseName }}
+{{- $mix := index site.Data.mixes $slug }}
+{{- $first := index $mix.tracks 0 }}
+{{- $css := resources.Get "css/mix.css" | minify | fingerprint }}
+<link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}" />
+<article class="post mix" style="--hue: {{ partial "mixes/hue.html" $first.key }}">
   <header>
     <h1>{{ .Title }}</h1>
     <p class="meta">
@@ -8,14 +12,55 @@
       <span>· {{ partial "mixes/clock.html" $mix.seconds }} · {{ len $mix.tracks }} tracks</span>
     </p>
   </header>
-  {{- with .Params.mixcloud }}
-  <div class="mix-player">
-    <iframe id="mix-player" title="Mixcloud player" data-feed="{{ . }}" height="120" allow="autoplay; encrypted-media"></iframe>
-    <noscript><a href="https://www.mixcloud.com{{ . }}">Listen on Mixcloud</a></noscript>
-  </div>
-  {{- else }}
-  <p class="mix-player mix-player-pending">Coming to Mixcloud soon.</p>
-  {{- end }}
+  <section class="deck is-loading" aria-label="Mix player" data-waveform="{{ printf "waveforms/%s.bin" $slug | relURL }}">
+    <div class="deck-glow" aria-hidden="true"></div>
+    <div class="deck-top">
+      <button class="deck-play" type="button" aria-label="Play" disabled>
+        <svg class="deck-ring" viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="deck-ring-track" cx="32" cy="32" r="29" />
+          <circle class="deck-ring-progress" cx="32" cy="32" r="29" />
+        </svg>
+        <svg class="deck-icon deck-icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+        <svg class="deck-icon deck-icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg>
+      </button>
+      <div class="deck-now">
+        <div class="deck-phase">{{ $first.phase }} · 1 of {{ len $mix.tracks }}</div>
+        <div class="deck-name"><span class="deck-artist">{{ $first.artist }}</span> <span class="deck-title">{{ $first.title }}</span></div>
+      </div>
+      <div class="deck-chips">
+        <span class="deck-chip deck-key">{{ $first.key }}</span>
+        <span class="deck-chip deck-bpm">{{ printf "%.1f" $first.bpm }} BPM</span>
+      </div>
+    </div>
+    <div class="deck-detail-wrap">
+      <canvas class="deck-detail" aria-hidden="true"></canvas>
+      <div class="deck-playhead" aria-hidden="true"></div>
+    </div>
+    <div
+      class="deck-overview"
+      role="slider"
+      tabindex="0"
+      aria-label="Position in the mix"
+      aria-valuemin="0"
+      aria-valuemax="{{ math.Floor $mix.seconds }}"
+      aria-valuenow="0"
+    >
+      <canvas aria-hidden="true"></canvas>
+      <div class="deck-hover" aria-hidden="true"></div>
+    </div>
+    <div class="deck-foot">
+      <span class="deck-time">0:00:00</span>
+      {{- $idle := cond (ne (.Params.mixcloud | default "") "") "Connecting to Mixcloud…" "Preview · audio coming to Mixcloud soon" }}
+      <span class="deck-status" role="status" data-idle="{{ $idle }}">{{ $idle }}</span>
+      <span>{{ partial "mixes/clock.html" $mix.seconds }}</span>
+    </div>
+    {{- with .Params.mixcloud }}
+    <div class="deck-source">
+      <iframe title="Mixcloud player" data-feed="{{ . }}" height="60" allow="autoplay; encrypted-media"></iframe>
+      <noscript><a href="https://www.mixcloud.com{{ . }}">Listen on Mixcloud</a></noscript>
+    </div>
+    {{- end }}
+  </section>
   {{- partial "mixes/blurb.html" . }}
   {{- with .Content }}
   <div class="post-content">{{ . }}</div>
@@ -24,7 +69,7 @@
   <p class="tracklist-caption">Under each track is how Crate brought it in.</p>
   <ol class="tracklist">
     {{- range $mix.tracks }}
-    <li data-start="{{ .start }}">
+    <li data-start="{{ .start }}" style="--track-hue: {{ partial "mixes/hue.html" .key }}">
       <button class="track-time" type="button" title="Play from here">{{ partial "mixes/clock.html" .start }}</button>
       <div class="track-name">
         <span class="track-artist">{{ .artist }}</span> – {{ .title }}
@@ -32,7 +77,7 @@
         <span class="track-transition">{{ .label }}{{ with .bars }} · {{ . }} bars{{ end }}</span>
         {{- end }}
       </div>
-      <span class="track-detail">{{ .key }} · {{ printf "%.1f" .bpm }}</span>
+      <span class="track-detail"><span class="track-key">{{ .key }}</span> {{ printf "%.1f" .bpm }}</span>
     </li>
     {{- end }}
   </ol>
@@ -40,44 +85,10 @@
 <nav class="post-nav">
   <a href="{{ "/mixes/" | relURL }}">← All mixes</a>
 </nav>
-{{- with .Params.mixcloud }}
+<script id="mix-data" type="application/json">{{ $mix | jsonify | safeJS }}</script>
+{{- if .Params.mixcloud }}
 <script src="https://widget.mixcloud.com/media/js/widgetApi.js"></script>
-<script>
-  (function () {
-    var iframe = document.getElementById("mix-player");
-    var rows = Array.prototype.slice.call(document.querySelectorAll(".tracklist li"));
-    var starts = rows.map(function (row) {
-      return parseFloat(row.dataset.start);
-    });
-    var light = document.documentElement.dataset.theme === "light" ? 1 : 0;
-
-    function markPlaying(position) {
-      var current = starts.filter(function (start) {
-        return start <= position;
-      }).length - 1;
-      rows.forEach(function (row, i) {
-        row.classList.toggle("playing", i === current);
-      });
-    }
-
-    function connect() {
-      var widget = Mixcloud.PlayerWidget(iframe);
-      widget.ready.then(function () {
-        widget.events.progress.on(markPlaying);
-        rows.forEach(function (row, i) {
-          row.querySelector(".track-time").addEventListener("click", function () {
-            widget.play().then(function () {
-              return widget.seek(starts[i]);
-            });
-          });
-        });
-      });
-    }
-
-    iframe.addEventListener("load", connect, { once: true });
-    iframe.src =
-      "https://player-widget.mixcloud.com/widget/iframe/?hide_cover=1&light=" + light + "&feed=" + encodeURIComponent(iframe.dataset.feed);
-  })();
-</script>
 {{- end }}
+{{- $js := resources.Get "js/mix-player.js" | js.Build (dict "minify" true "format" "esm") | fingerprint }}
+<script type="module" src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}"></script>
 {{ end }}
