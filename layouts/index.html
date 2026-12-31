@@ -7,6 +7,9 @@
     {{- range site.Params.socialLinks }}
     <a href="{{ .url }}" rel="me">{{ .name }}</a>
     {{- end }}
+    {{- range site.Menus.main }}
+    <a href="{{ .URL }}">{{ .Name }}</a>
+    {{- end }}
   </nav>
 </section>
 {{- end }}

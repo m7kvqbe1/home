@@ -1,0 +1,83 @@
+{{ define "main" }}
+{{- $mix := index site.Data.mixes .File.ContentBaseName }}
+<article class="post mix">
+  <header>
+    <h1>{{ .Title }}</h1>
+    <p class="meta">
+      <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2 January 2006" }}</time>
+      <span>· {{ partial "mixes/clock.html" $mix.seconds }} · {{ len $mix.tracks }} tracks</span>
+    </p>
+  </header>
+  {{- with .Params.mixcloud }}
+  <div class="mix-player">
+    <iframe id="mix-player" title="Mixcloud player" data-feed="{{ . }}" height="120" allow="autoplay; encrypted-media"></iframe>
+    <noscript><a href="https://www.mixcloud.com{{ . }}">Listen on Mixcloud</a></noscript>
+  </div>
+  {{- else }}
+  <p class="mix-player mix-player-pending">Coming to Mixcloud soon.</p>
+  {{- end }}
+  {{- partial "mixes/blurb.html" . }}
+  {{- with .Content }}
+  <div class="post-content">{{ . }}</div>
+  {{- end }}
+  <h2 class="tracklist-title">Tracklist</h2>
+  <p class="tracklist-caption">Under each track is how Crate brought it in.</p>
+  <ol class="tracklist">
+    {{- range $mix.tracks }}
+    <li data-start="{{ .start }}">
+      <button class="track-time" type="button" title="Play from here">{{ partial "mixes/clock.html" .start }}</button>
+      <div class="track-name">
+        <span class="track-artist">{{ .artist }}</span> – {{ .title }}
+        {{- with .transition }}
+        <span class="track-transition">{{ .label }}{{ with .bars }} · {{ . }} bars{{ end }}</span>
+        {{- end }}
+      </div>
+      <span class="track-detail">{{ .key }} · {{ printf "%.1f" .bpm }}</span>
+    </li>
+    {{- end }}
+  </ol>
+</article>
+<nav class="post-nav">
+  <a href="{{ "/mixes/" | relURL }}">← All mixes</a>
+</nav>
+{{- with .Params.mixcloud }}
+<script src="https://widget.mixcloud.com/media/js/widgetApi.js"></script>
+<script>
+  (function () {
+    var iframe = document.getElementById("mix-player");
+    var rows = Array.prototype.slice.call(document.querySelectorAll(".tracklist li"));
+    var starts = rows.map(function (row) {
+      return parseFloat(row.dataset.start);
+    });
+    var light = document.documentElement.dataset.theme === "light" ? 1 : 0;
+
+    function markPlaying(position) {
+      var current = starts.filter(function (start) {
+        return start <= position;
+      }).length - 1;
+      rows.forEach(function (row, i) {
+        row.classList.toggle("playing", i === current);
+      });
+    }
+
+    function connect() {
+      var widget = Mixcloud.PlayerWidget(iframe);
+      widget.ready.then(function () {
+        widget.events.progress.on(markPlaying);
+        rows.forEach(function (row, i) {
+          row.querySelector(".track-time").addEventListener("click", function () {
+            widget.play().then(function () {
+              return widget.seek(starts[i]);
+            });
+          });
+        });
+      });
+    }
+
+    iframe.addEventListener("load", connect, { once: true });
+    iframe.src =
+      "https://player-widget.mixcloud.com/widget/iframe/?hide_cover=1&light=" + light + "&feed=" + encodeURIComponent(iframe.dataset.feed);
+  })();
+</script>
+{{- end }}
+{{ end }}

@@ -407,6 +407,111 @@ pre.mermaid {
   text-align: right;
 }
 
+.mix-blurb {
+  margin: 0 0 2rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.mixes li {
+  flex-wrap: wrap;
+}
+
+.mix-facts {
+  color: var(--faint);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mix-player {
+  margin: 0 0 1.5rem;
+}
+
+.mix-player iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+}
+
+.mix-player-pending {
+  padding: 1rem 1.25rem;
+  border: 1px dashed var(--rule);
+  border-radius: 8px;
+  color: var(--faint);
+  font-size: 0.9rem;
+}
+
+.tracklist-title {
+  margin: 2.5rem 0 0.25rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.tracklist-caption {
+  margin: 0 0 0.75rem;
+  color: var(--faint);
+  font-size: 0.85rem;
+}
+
+.tracklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tracklist li {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.55rem 0.5rem;
+  margin: 0 -0.5rem;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 4px;
+  transition: background-color 0.2s ease;
+}
+
+.tracklist li.playing {
+  background: var(--highlight);
+}
+
+.track-time {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  font: inherit;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.track-time:hover {
+  color: var(--accent-text);
+}
+
+.track-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.track-artist {
+  font-weight: 500;
+}
+
+.track-transition {
+  display: block;
+  color: var(--faint);
+  font-size: 0.8rem;
+}
+
+.track-detail {
+  color: var(--faint);
+  font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
 .top-link {
   position: fixed;
   right: 1.5rem;
@@ -476,6 +581,10 @@ pre.mermaid {
 
   .post-content .img-row img {
     max-width: 100%;
+  }
+
+  .track-detail {
+    display: none;
   }
 }
 

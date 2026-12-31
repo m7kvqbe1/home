@@ -1,0 +1,16 @@
+{{ define "main" }}
+<h1 class="page-title">{{ .Title }}</h1>
+{{- partial "mixes/blurb.html" . }}
+<section class="posts mixes">
+  <ul>
+    {{- range .RegularPages }}
+    {{- $mix := index site.Data.mixes .File.ContentBaseName }}
+    <li>
+      <a href="{{ .RelPermalink }}">{{ .Title }}</a>
+      <span class="mix-facts">{{ len $mix.tracks }} tracks · {{ math.Round (div $mix.seconds 60) }} min</span>
+      <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2 Jan 2006" }}</time>
+    </li>
+    {{- end }}
+  </ul>
+</section>
+{{ end }}
