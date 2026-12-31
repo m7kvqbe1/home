@@ -407,6 +407,22 @@ pre.mermaid {
   text-align: right;
 }
 
+.mix-blurb {
+  margin: 0 0 2rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.mixes li {
+  flex-wrap: wrap;
+}
+
+.mix-facts {
+  color: var(--faint);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .top-link {
   position: fixed;
   right: 1.5rem;

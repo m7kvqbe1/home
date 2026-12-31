@@ -1,0 +1,2 @@
+{{- $s := int (math.Round .) }}
+{{- return printf "%d:%02d:%02d" (div $s 3600) (div (mod $s 3600) 60) (mod $s 60) }}

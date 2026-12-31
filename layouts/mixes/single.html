@@ -1,0 +1,97 @@
+{{ define "main" }}
+{{- $slug := .File.ContentBaseName }}
+{{- $mix := index site.Data.mixes $slug }}
+{{- $first := index $mix.tracks 0 }}
+{{- $css := resources.Get "css/mix.css" | minify | fingerprint }}
+<link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}" />
+<article class="post mix">
+  <header>
+    <h1>{{ .Title }}</h1>
+    <p class="meta">
+      <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2 January 2006" }}</time>
+      <span>· {{ partial "mixes/clock.html" $mix.seconds }} · {{ len $mix.tracks }} tracks</span>
+    </p>
+  </header>
+  <section class="deck is-loading" aria-label="Mix player" data-waveform="{{ printf "waveforms/%s.bin" $slug | relURL }}">
+    <div class="deck-glow" aria-hidden="true"></div>
+    <div class="deck-top">
+      <button class="deck-play" type="button" aria-label="Play" disabled>
+        <svg class="deck-ring" viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="deck-ring-track" cx="32" cy="32" r="29" />
+          <circle class="deck-ring-progress" cx="32" cy="32" r="29" />
+        </svg>
+        <svg class="deck-icon deck-icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+        <svg class="deck-icon deck-icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg>
+      </button>
+      <div class="deck-now">
+        <div class="deck-phase">{{ $first.phase }} · 1 of {{ len $mix.tracks }}</div>
+        <div class="deck-name"><span class="deck-artist">{{ $first.artist }}</span> <span class="deck-title">{{ $first.title }}</span></div>
+      </div>
+      <div class="deck-chips">
+        <span class="deck-chip deck-key">{{ $first.key }}</span>
+        <span class="deck-chip deck-bpm">{{ printf "%.1f" $first.bpm }} BPM</span>
+      </div>
+    </div>
+    <div class="deck-detail-wrap">
+      <canvas class="deck-detail" aria-hidden="true"></canvas>
+      <div class="deck-playhead" aria-hidden="true"></div>
+    </div>
+    <div
+      class="deck-overview"
+      role="slider"
+      tabindex="0"
+      aria-label="Position in the mix"
+      aria-valuemin="0"
+      aria-valuemax="{{ math.Floor $mix.seconds }}"
+      aria-valuenow="0"
+    >
+      <canvas aria-hidden="true"></canvas>
+      <div class="deck-hover" aria-hidden="true"></div>
+    </div>
+    <div class="deck-foot">
+      <span class="deck-time">0:00:00</span>
+      {{- $idle := cond (ne (.Params.mixcloud | default "") "") "Connecting to Mixcloud…" "Preview · audio coming to Mixcloud soon" }}
+      <span class="deck-status" role="status" data-idle="{{ $idle }}">{{ $idle }}</span>
+      <span>{{ partial "mixes/clock.html" $mix.seconds }}</span>
+    </div>
+    {{- with .Params.mixcloud }}
+    <div class="deck-source">
+      <iframe title="Mixcloud player" data-feed="{{ . }}" height="62" allow="autoplay; encrypted-media"></iframe>
+      <noscript><a href="https://www.mixcloud.com{{ . }}">Listen on Mixcloud</a></noscript>
+    </div>
+    {{- end }}
+  </section>
+  {{- partial "mixes/blurb.html" . }}
+  {{- with .Content }}
+  <div class="post-content">{{ . }}</div>
+  {{- end }}
+  <h2 class="tracklist-title">Tracklist</h2>
+  <p class="tracklist-caption">Each track shows how Crate brought it in.</p>
+  <ol class="tracklist">
+    {{- range $mix.tracks }}
+    <li data-start="{{ .start }}">
+      <button class="track-time" type="button" title="Play from here">{{ partial "mixes/clock.html" .start }}</button>
+      <div class="track-name" title="{{ .artist }} – {{ .title }}">
+        <span class="track-artist">{{ .artist }}</span>
+        <span class="track-title">{{ .title }}</span>
+      </div>
+      <div class="track-detail">
+        <span class="track-tempo">{{ .key }} · {{ printf "%.1f" .bpm }}</span>
+        {{- with .transition }}
+        <span class="track-transition">{{ .label }}{{ with .bars }} · {{ . }} bars{{ end }}</span>
+        {{- end }}
+      </div>
+    </li>
+    {{- end }}
+  </ol>
+</article>
+<nav class="post-nav">
+  <a href="{{ "/mixes/" | relURL }}">← All mixes</a>
+</nav>
+<script id="mix-data" type="application/json">{{ $mix | jsonify | safeJS }}</script>
+{{- if .Params.mixcloud }}
+<script src="https://widget.mixcloud.com/media/js/widgetApi.js"></script>
+{{- end }}
+{{- $js := resources.Get "js/mix-player.js" | js.Build (dict "minify" true "format" "esm") | fingerprint }}
+<script type="module" src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}"></script>
+{{ end }}

@@ -18,6 +18,10 @@ url = "https://github.com/m7kvqbe1"
 name = "LinkedIn"
 url = "https://www.linkedin.com/in/tom-humphris-392b2251/"
 
+[[menus.main]]
+name = "Mixes"
+pageRef = "/mixes"
+
 [markup]
   [markup.highlight]
     anchorLineNos = false

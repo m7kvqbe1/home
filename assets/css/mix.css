@@ -1,0 +1,472 @@
+:root {
+  view-transition-name: none;
+}
+
+::view-transition-old(deck-now) {
+  animation: deck-out 0.25s ease both;
+}
+
+::view-transition-new(deck-now) {
+  animation: deck-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes deck-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+    filter: blur(3px);
+  }
+}
+
+@keyframes deck-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(3px);
+  }
+}
+
+.deck {
+  position: relative;
+  container-type: inline-size;
+  margin: 0 calc((100% - min(100vw - 2rem, 54rem)) / 2) 2rem;
+  padding: 1.25rem 1.25rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--code-bg);
+  color: var(--fg);
+}
+
+.deck-top {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.deck-play {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--bg);
+  cursor: pointer;
+}
+
+.deck-play::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background: var(--fg);
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.deck-play:hover:not(:disabled)::before {
+  transform: scale(1.06);
+}
+
+.deck-play:disabled {
+  cursor: default;
+}
+
+.deck-play:disabled::before {
+  background: var(--faint);
+}
+
+.deck-play:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.deck-ring {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.deck-ring circle {
+  fill: none;
+  stroke-width: 2.5;
+}
+
+.deck-ring-track {
+  stroke: var(--rule);
+}
+
+.deck-ring-progress {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-dasharray: 182.2;
+  stroke-dashoffset: 182.2;
+}
+
+.deck-icon {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+
+.deck-icon-pause,
+.deck.is-playing .deck-icon-play {
+  display: none;
+}
+
+.deck.is-playing .deck-icon-pause {
+  display: block;
+}
+
+.deck.is-buffering .deck-ring-track {
+  stroke: var(--accent);
+  stroke-dasharray: 6 12;
+  animation: deck-spin 1.2s linear infinite;
+  transform-origin: center;
+}
+
+@keyframes deck-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.deck-now {
+  flex: 1;
+  min-width: 0;
+  view-transition-name: deck-now;
+}
+
+.deck-phase {
+  color: var(--accent-text);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.deck-name {
+  overflow: hidden;
+  font-size: 1.05rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.deck-artist {
+  font-weight: 600;
+}
+
+.deck-title {
+  color: var(--muted);
+}
+
+.deck-chips {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.deck-chip {
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.deck-detail-wrap {
+  position: relative;
+  height: 150px;
+  margin: 1.1rem -1.25rem 0;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 9%,
+    #000 91%,
+    transparent
+  );
+}
+
+.deck-detail {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.deck-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  border-radius: 2px;
+  background: var(--fg);
+}
+
+.deck-overview {
+  position: relative;
+  height: 52px;
+  margin-top: 0.85rem;
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.deck-overview:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.deck-overview canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.deck-hover {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: clamp(6rem, var(--x, 0%), calc(100% - 6rem));
+  max-width: 24rem;
+  overflow: hidden;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  pointer-events: none;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+
+.deck-hover.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.deck-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.6rem;
+  color: var(--faint);
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.deck-status {
+  color: var(--accent-text);
+  text-align: center;
+}
+
+.deck-source {
+  overflow: hidden;
+  margin-top: 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+
+.deck-source iframe {
+  display: block;
+  width: calc(100% + 2px);
+  height: 62px;
+  margin: -1px;
+  border: 0;
+}
+
+.deck.is-calling .deck-source {
+  animation: deck-call 0.8s ease-in-out 3;
+}
+
+@keyframes deck-call {
+  50% {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+}
+
+.deck.is-loading .deck-detail-wrap,
+.deck.is-loading .deck-overview {
+  background: linear-gradient(90deg, transparent, var(--rule), transparent) 0
+    0 / 40% 100% no-repeat;
+  animation: deck-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes deck-shimmer {
+  from {
+    background-position: -40% 0;
+  }
+  to {
+    background-position: 140% 0;
+  }
+}
+
+@container (max-width: 520px) {
+  .deck-top {
+    flex-wrap: wrap;
+  }
+
+  .deck-chips {
+    width: 100%;
+    padding-left: calc(60px + 1rem);
+  }
+
+  .deck-detail-wrap {
+    height: 120px;
+  }
+}
+
+.tracklist-title {
+  margin: 2.5rem 0 0.25rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.tracklist-caption {
+  margin: 0 0 0.75rem;
+  color: var(--faint);
+  font-size: 0.85rem;
+}
+
+.tracklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tracklist li {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 1rem;
+  margin: 0 -0.5rem;
+  padding: 0.55rem 0.5rem 0.55rem 0.75rem;
+  line-height: 1.45;
+  border-bottom: 1px solid var(--rule);
+  transition: background-color 0.4s ease;
+}
+
+.tracklist li::before {
+  content: "";
+  position: absolute;
+  top: 0.3rem;
+  bottom: 0.3rem;
+  left: 0.2rem;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleY(0.4);
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+}
+
+.tracklist li.playing {
+  background: var(--highlight);
+}
+
+.tracklist li.playing::before {
+  opacity: 1;
+  transform: none;
+}
+
+.track-time {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  font: inherit;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.track-time:hover {
+  color: var(--accent-text);
+}
+
+.track-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.track-artist,
+.track-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.track-artist {
+  font-weight: 500;
+}
+
+.track-title {
+  color: var(--muted);
+}
+
+.track-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.track-tempo {
+  color: var(--faint);
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.track-transition {
+  margin-top: 0.15rem;
+  color: var(--faint);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 500px) {
+  .tracklist li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .track-detail {
+    grid-column: 2;
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .track-tempo {
+    display: none;
+  }
+
+  .track-transition {
+    margin-top: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-now {
+    view-transition-name: none;
+  }
+}
