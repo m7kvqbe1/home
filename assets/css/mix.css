@@ -277,17 +277,21 @@
 }
 
 .deck-source {
+  overflow: hidden;
   margin-top: 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
 }
 
 .deck-source iframe {
   display: block;
-  width: 100%;
+  width: calc(100% + 2px);
+  height: 62px;
+  margin: -1px;
   border: 0;
-  border-radius: 8px;
 }
 
-.deck.is-calling .deck-source iframe {
+.deck.is-calling .deck-source {
   animation: deck-call 0.8s ease-in-out 3;
 }
 
